@@ -1,9 +1,0 @@
-{$WEBAPP_URL} {
-    encode gzip
-    request_body {
-        max_size 16MB
-    }
-    reverse_proxy bot:8080 {
-        header_up X-Real-IP {remote_host}
-    }
-}
