@@ -269,7 +269,8 @@ def routes(app, db, c, bot, parse_file):
                 contact="https://t.me/" + c["contact"],
                 bot=c.get("bot_name", ""),
                 gallery=[
-                    dict(id=r["id"], video=unpack(r["media"])["type"] == "video")
+                    dict(id=r["id"], video=unpack(r["media"])["type"] == "video",
+                         **({"title": r["title"]} if r["title"] else {}))
                     for r in db.all(
                         "SELECT * FROM gallery WHERE studio=1 ORDER BY id DESC"
                     )
