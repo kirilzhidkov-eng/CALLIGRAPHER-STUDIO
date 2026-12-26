@@ -86,6 +86,7 @@ class Store:
             # Older databases have unclassified examples. Publish only verified ones.
             for table, field, kind in (
                 ("gallery", "studio", "INTEGER DEFAULT 0"),
+                ("gallery", "title", "TEXT NOT NULL DEFAULT ''"),
                 ("account", "sample", "TEXT"),
             ):
                 if field not in {r[1] for r in self.all(f"PRAGMA table_info({table})")}:
