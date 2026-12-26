@@ -113,6 +113,28 @@ class Portal(unittest.IsolatedAsyncioTestCase):
         Studio(self.db, self.c).handle(99, None, "a:publish:1:0:0")
         self.assertEqual(await gallery(), [])
 
+    async def test_book_titles(self):
+        def act(user, action="", text="", media=None):
+            return Studio(self.db, self.c).handle(user, None, action, text, media)
+
+        async def sample():
+            return (await (await self.http.get("/site/config")).json())["gallery"][0]
+
+        act(99, "a:input:gallery")
+        act(99, "", "Золотое перо", dict(type="photo", id="x", ext="jpg"))
+        self.assertEqual((await sample())["title"], "Золотое перо")
+        self.db.register(1, None)
+        act(1, "a:rename:1")
+        act(1, text="Чужой")
+        act(98, "a:rename:1")
+        act(98, text="А" * 41)
+        self.assertEqual((await sample())["title"], "Золотое перо")
+        act(98, text="Тонкая   линия")
+        self.assertEqual((await sample())["title"], "Тонкая линия")
+        act(99, "a:rename:1")
+        act(99, text="-")
+        self.assertNotIn("title", await sample())
+
     async def test_coursework(self):
         await self.post("auth/verify", dict(phone=PHONE, code=await self.bind()))
         d = dict(
