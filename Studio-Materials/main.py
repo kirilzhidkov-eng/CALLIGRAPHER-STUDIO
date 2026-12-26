@@ -284,6 +284,8 @@ def dispatcher(db, c):
                         m = await extract(
                             bot, message, count_needed, state.get("view") == "receipt"
                         )
+                    if state.get("view") == "ainput" and state.get("input") == "gallery" and m:
+                        t = (message.caption or "").strip()
                 previous = screen_ids(uid)
                 current = []
                 replies = Studio(db, c).handle(uid, user.username, action, t, m)
