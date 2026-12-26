@@ -819,7 +819,8 @@ class Studio:
                 "SELECT * FROM gallery" + clause + " ORDER BY id DESC LIMIT 1 OFFSET ?",
                 page,
             )
-            self.say(f"Пример работы {page + 1} из {count}", media=unpack(r["media"]))
+            label = r["title"] or "Почерк студии"
+            self.say(f"{label}\nОбразец {page + 1} из {count}", media=unpack(r["media"]))
             rows = pager(page, page + 1 < count, "a:gallery" if admin else "gallery")
             if admin:
                 label = (
@@ -828,6 +829,7 @@ class Studio:
                     else "Опубликовать как почерк студии"
                 )
                 rows += [[(label, f"a:publish:{r['id']}:{1 - r['studio']}:{page}")]]
+                rows += [[("✏️ Изменить название", f"a:rename:{r['id']}")]]
                 rows += [[("Удалить пример", f"a:delmedia:{r['id']}")]]
         if admin:
             rows += line(("➕ Добавить почерк студии", "a:input:gallery"), ADMIN)
@@ -1047,6 +1049,13 @@ class Studio:
             )
         if cmd == "gallery":
             return self.gallery(int(p[2]), True)
+        if cmd == "rename":
+            item = self.db.one("SELECT title FROM gallery WHERE id=?", int(p[2]))
+            if not item:
+                return self.panel("Образец уже удалён.")
+            self.s.update(input="rename", gallery_id=int(p[2]))
+            return self.screen("ainput", "Сейчас · " + (item["title"] or "Почерк студии")
+                               + "\nВведите новое название до 40 знаков или минус для сброса.", back)
         if cmd == "publish":
             self.db.run(
                 "UPDATE gallery SET studio=? WHERE id=?", (int(p[3]) == 1, int(p[2]))
@@ -1115,7 +1124,7 @@ class Studio:
             k = p[2]
             self.s["input"] = k
             msg = {
-                "gallery": "Пришлите только образец почерка студии без данных клиента. Фото или видео сразу появится в публичной галерее.",
+                "gallery": "Пришлите одно фото или видео почерка студии без данных клиента. В подписи укажите название до 40 знаков. Без подписи — «Почерк студии». Образец сразу появится в книге.",
                 "photo": "Пришлите новое фото прайса.",
                 "promo": "Код и процент скидки через пробел, например STUDENT 10. Допустимо 1–99%.",
                 "find": "Введите Telegram ID или телефон с кодом страны.",
@@ -1203,10 +1212,27 @@ class Studio:
                 return invalid("Пример формата — STUDENT 10")
             self.db.run("INSERT OR REPLACE INTO promo VALUES(?,?)", match.groups())
             return self.management("a:promos:0", "", None)
+        if k in ("gallery", "rename"):
+            title = " ".join(t.split())
+            if len(title) > 40:
+                return invalid("Название до 40 знаков. " + (
+                    "Пришлите файл повторно с короткой подписью." if k == "gallery"
+                    else "Введите более короткое название."))
+            if k == "rename":
+                if not title or m:
+                    return invalid("Пришлите название текстом.")
+                ident = self.s.pop("gallery_id")
+                if not self.db.run("UPDATE gallery SET title=? WHERE id=?",
+                                   ("" if title == "-" else title, ident)).rowcount:
+                    return self.panel("Образец уже удалён.")
+                page = self.db.one("SELECT count(*) FROM gallery WHERE id>?", ident)[0]
+                return self.gallery(page, True)
         if k == "gallery":
             if not m or m["type"] not in ("photo", "video"):
                 return invalid("Пришлите как фото или видео.")
-            self.db.run("INSERT INTO gallery(media,studio) VALUES(?,1)", (pack(m),))
+            if m.get("error"):
+                return invalid(m["error"])
+            self.db.run("INSERT INTO gallery(media,studio,title) VALUES(?,1,?)", (pack(m), title))
             return self.gallery(0, True)
         if k == "photo":
             if not m or m["type"] != "photo":
